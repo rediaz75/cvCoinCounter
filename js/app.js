@@ -176,7 +176,7 @@ async function loadBlob(blob, { params = null, autoSave = true, label = 'photo' 
 }
 
 /** Default "Tune detection" values, applied to every newly loaded photo. */
-const DEFAULT_PARAMS = { minRadius: 16, maxRadius: 65, param2: 40 };
+const DEFAULT_PARAMS = { minRadius: 16, maxRadius: 75, param2: 40 };
 
 function setSliders(p) {
   for (const k of Object.keys(el.sliders)) {

@@ -130,3 +130,9 @@ worked from, and how the result was checked.
   sample-3's quarter (radius about 66–67 px) is larger than the new 65 px
   maximum, so it finds 3/4 coins and $0.16 instead of $0.41. Raising Max
   radius to about 75 fixes it in the UI. Flagged to the human for a decision.
+
+### M10 — Default Max radius raised to 75  (2026-12-04)
+- **Request (human):** chose option 2 from M9 and raised the default Max radius from 65 to 75.
+- **Delegated to:** ui-designer (`index.html`, `DEFAULT_PARAMS` in `js/app.js`).
+- **Defaults now:** min radius 16, max radius 75, param2 40.
+- **Verified by:** smoke test 18/18. All three samples match ground truth again.
