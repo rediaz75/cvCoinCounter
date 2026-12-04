@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coin Counter — OpenCV.js in a Web Worker</title>
+  <meta name="description" content="Count coins in a photo and estimate their value with OpenCV.js (WebAssembly) running in a Web Worker. Results are saved in IndexedDB.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%23d4a017' stroke='%23845c00' stroke-width='8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1>Coin Counter</h1>
+    </div>
+    <nav aria-label="Main">
+      <a href="index.html" aria-current="page">App</a>
+      <a href="resources.html">Resources</a>
+    </nav>
+    <div class="vitals" title="These keep moving while OpenCV works, which shows the page never freezes">
+      <span class="heartbeat" aria-hidden="true"></span>
+      <span id="fps" class="mono">-- fps</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel controls" aria-labelledby="input-h">
+      <h2 id="input-h">1. Choose a photo</h2>
+      <p class="hint">Use a light, plain background with coins that don't touch.</p>
+
+      <div class="btn-row">
+        <label class="btn" id="upload-label" aria-disabled="true">
+          <input type="file" id="file-input" accept="image/*" disabled>
+          Upload photo
+        </label>
+        <label class="btn" id="camera-label" aria-disabled="true">
+          <input type="file" id="camera-input" accept="image/*" capture="environment" disabled>
+          Take photo
+        </label>
+      </div>
+      <div class="btn-row">
+        <select id="sample-select" aria-label="Sample image" disabled>
+          <option value="samples/sample-1.jpg">Sample 1 (6 coins)</option>
+          <option value="samples/sample-2.jpg">Sample 2 (9 coins)</option>
+          <option value="samples/sample-3.jpg">Sample 3 (4 coins)</option>
+        </select>
+        <button type="button" class="btn primary" id="sample-btn" disabled>Try a sample</button>
+      </div>
+
+      <h2>2. Tune detection</h2>
+      <p class="hint">Drag a slider and the photo is processed again right away, in the background.</p>
+      <div class="slider">
+        <label for="minRadius">Min radius <output id="minRadius-out" for="minRadius">15</output> px</label>
+        <input type="range" id="minRadius" min="5" max="150" value="15" disabled>
+      </div>
+      <div class="slider">
+        <label for="maxRadius">Max radius <output id="maxRadius-out" for="maxRadius">100</output> px</label>
+        <input type="range" id="maxRadius" min="10" max="300" value="100" disabled>
+      </div>
+      <div class="slider">
+        <label for="param2">Sensitivity threshold (param2) <output id="param2-out" for="param2">30</output></label>
+        <input type="range" id="param2" min="8" max="100" value="30" disabled>
+        <small>Lower = finds more circles (more false positives)</small>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn" id="save-btn" disabled>Save to history</button>
+        <button type="button" class="btn danger" id="reset-btn" disabled>Reset app data</button>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite">
+        <span class="spinner" id="spinner" hidden></span>
+        <span id="status-text">Loading OpenCV.js in a Web Worker…</span>
+      </div>
+      <dl class="debug mono">
+        <dt>OpenCV</dt><dd id="cv-version">loading</dd>
+        <dt>Last run</dt><dd id="timing">–</dd>
+        <dt>Live Mats</dt><dd id="mats" title="cv.Mat objects not yet deleted after the last run; should be 0">–</dd>
+      </dl>
+    </section>
+
+    <section class="panel result" aria-labelledby="result-h">
+      <h2 id="result-h">3. Result</h2>
+      <div class="totals">
+        <div class="stat"><span class="stat-num" id="count">0</span><span class="stat-label">coins</span></div>
+        <div class="stat"><span class="stat-num" id="total">$0.00</span><span class="stat-label">estimated total</span></div>
+      </div>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="output" width="800" height="500" aria-label="Photo with detected coins circled and numbered"></canvas>
+        <div class="busy-overlay" id="busy-overlay" hidden><span class="spinner"></span> processing…</div>
+        <p class="placeholder" id="placeholder">Pick a photo or try a sample to start.</p>
+      </div>
+      <details id="breakdown-wrap">
+        <summary>Per-coin breakdown (estimate)</summary>
+        <table class="breakdown">
+          <thead><tr><th>#</th><th>Radius px (Hough → refined)</th><th>Colour</th><th>Guess</th><th>Value</th></tr></thead>
+          <tbody id="breakdown"></tbody>
+        </table>
+      </details>
+      <p class="hint small">Coin types are guessed from each coin's size compared with the other coins (the photo has no known scale), plus a copper colour check for pennies. The total is an <strong>estimate</strong>.</p>
+    </section>
+
+    <section class="panel history" aria-labelledby="history-h">
+      <div class="history-head">
+        <h2 id="history-h">History</h2>
+        <span class="hint" id="history-count"></span>
+      </div>
+      <p class="hint small">Saved in IndexedDB (<code>coin-counter-db</code>). It stays after a refresh. To see it: DevTools → Application → IndexedDB.</p>
+      <ul id="history-list" class="history-list"></ul>
+      <p id="history-empty" class="placeholder">No saved runs yet.</p>
+    </section>
+  </main>
+
+  <footer>
+    Built by an agent team (orchestrator + OpenCV.js, WebAssembly and IndexedDB experts) ·
+    <a href="https://github.com/rediaz75/cvCoinCounter">GitHub repo</a> ·
+    <a href="resources.html">Resources</a>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
