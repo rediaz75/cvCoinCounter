@@ -27,3 +27,16 @@ worked from, and how the result was checked.
   CDN outage would break the grade, so OpenCV.js 4.10.0 is **self-hosted** at
   `js/vendor/opencv.js` (taken from the `@techstark/opencv-js@4.10.0-release.1`
   npm package, which ships the official Emscripten build).
+
+### M2 — Research: `docs/` and `knowledge/<agent>/`  (2026-12-04)
+- **Owner:** each specialist wrote its own `knowledge/<agent>/` folder; the
+  orchestrator wrote the `docs/` index and cross-cutting notes.
+- **Brief:** before coding, collect the primary sources each role needs
+  (OpenCV docs, Emscripten embind, MDN workers/IndexedDB, US Mint specs,
+  Netlify docs) and turn them into notes with runnable examples.
+- **Result:** `docs/01…06` and `knowledge/{orchestrator,opencv-expert,wasm-expert,indexeddb-expert,ui-designer,netlify-deploy,qa-tester}/`.
+- **Key findings that shaped the design:**
+  - opencv-expert: HoughCircles over contours (handles uneven light, few params); `minDist = 1.5·minRadius`.
+  - wasm-expert: the Emscripten Module is a *thenable*, so a naive `await cv` can hang; wrap it.
+  - indexeddb-expert: close our own connection before `deleteDatabase`, or Reset is *blocked*.
+  - opencv-expert: dime and penny are only 6 % apart, so the total must be labelled an estimate.
