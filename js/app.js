@@ -26,6 +26,7 @@ const state = {
   master: null,          // ImageData of the current (downscaled) photo — never transferred
   sourceCanvas: document.createElement('canvas'),
   imageToken: 0,         // changes when a new photo is loaded
+  loadToken: 0,          // cancels a photo load that Reset (or a newer load) overtook
   autoSave: false,       // save the first result of a newly loaded photo
   last: null,            // last result shown
   busy: false,
@@ -105,6 +106,11 @@ function requestProcess() {
 
 function onResult(msg) {
   state.busy = false;
+  if (!state.master) { // app was reset while this was processing
+    state.pending = false;
+    showBusy(false);
+    return;
+  }
   const stale = state.inflightToken !== state.imageToken;
   if (state.pending || stale) {
     state.pending = false;
@@ -114,7 +120,7 @@ function onResult(msg) {
   }
   showBusy(false);
   draw(msg);
-  setStatus(`Found ${msg.count} coin${msg.count === 1 ? '' : 's'} in ${msg.ms} ms.`);
+  setStatus(`Found ${plural(msg.count, 'coin')} in ${msg.ms} ms.`);
   if (state.autoSave) {
     state.autoSave = false;
     saveCurrent();
@@ -140,11 +146,12 @@ function draw(msg) {
       `<td>${c.label}</td><td>${money(c.value)}</td>`;
     return tr;
   }));
-  state.last = { count: msg.count, total: msg.total, coins: msg.coins, params: currentParams() };
+  state.last = { count: msg.count, total: msg.total, coins: msg.coins, params: currentParams(), token: state.imageToken };
 }
 
 /* ---------------- Loading photos ---------------- */
 async function loadBlob(blob, { params = null, autoSave = true, label = 'photo' } = {}) {
+  const loadToken = ++state.loadToken;
   let bitmap;
   try {
     bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
@@ -152,6 +159,7 @@ async function loadBlob(blob, { params = null, autoSave = true, label = 'photo' 
     setStatus(`Could not read that image (${err.message}).`, false, true);
     return;
   }
+  if (loadToken !== state.loadToken) { bitmap.close(); return; } // overtaken by Reset or a newer photo
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
   const c = state.sourceCanvas;
@@ -215,18 +223,20 @@ for (const [k, input] of Object.entries(el.sliders)) {
 const toBlob = (canvas) => new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
 
 async function saveCurrent() {
-  if (!state.last || !state.master) return;
+  const last = state.last; // snapshot: Reset may clear state.last while we await
+  if (!last || !state.master) { setStatus('Run a detection first, then save.'); return; }
+  if (state.busy || last.token !== state.imageToken) { setStatus('Still processing. Save again when the result appears.'); return; }
   try {
     const [imageBlob, annotatedBlob] = await Promise.all([toBlob(state.sourceCanvas), toBlob(el.canvas)]);
     await addRun({
       timestamp: Date.now(),
       imageBlob, annotatedBlob,
-      count: state.last.count,
-      total: state.last.total,
-      params: state.last.params,
-      coins: state.last.coins,
+      count: last.count,
+      total: last.total,
+      params: last.params,
+      coins: last.coins,
     });
-    setStatus(`Saved: ${state.last.count} coins, ${money(state.last.total)} (estimate).`);
+    setStatus(`Saved: ${plural(last.count, 'coin')}, ${money(last.total)} (estimate).`);
     await renderHistory();
   } catch (err) {
     setStatus('Could not save to IndexedDB: ' + err.message, false, true);
@@ -258,7 +268,7 @@ function historyItem(run) {
   img.alt = `Run ${run.id}: ${run.count} coins detected`;
   const meta = document.createElement('div');
   meta.className = 'meta';
-  meta.innerHTML = `<strong>${run.count} coins · ${money(run.total)}</strong> <span class="hint">(est.)</span><br>` +
+  meta.innerHTML = `<strong>${plural(run.count, 'coin')} · ${money(run.total)}</strong> <span class="hint">(est.)</span><br>` +
     `<span class="hint">${new Date(run.timestamp).toLocaleString()}</span><br>` +
     `<span class="hint mono">r ${run.params.minRadius}–${run.params.maxRadius}, p2 ${run.params.param2}</span>`;
   const actions = document.createElement('div');
@@ -285,7 +295,8 @@ el.resetBtn.addEventListener('click', async () => {
     el.historyEmpty.hidden = false;
     el.historyCount.textContent = '';
     // clear the current result too
-    state.master = null; state.last = null; state.autoSave = false; state.imageToken++;
+    state.master = null; state.last = null; state.autoSave = false; state.imageToken++; state.loadToken++;
+    showBusy(false);
     el.canvas.classList.add('empty');
     el.placeholder.hidden = false;
     el.count.textContent = '0';
@@ -304,6 +315,7 @@ function button(text, onClick) {
   b.addEventListener('click', onClick);
   return b;
 }
+function plural(n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
 function money(v) { return `$${(+v).toFixed(2)}`; }
 function setStatus(text, spinning = false, error = false) {
   el.statusText.textContent = text;

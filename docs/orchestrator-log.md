@@ -96,3 +96,25 @@ worked from, and how the result was checked.
   course guide), `netlify.toml` (publish ".", immutable cache for `/js/vendor/*`).
 - **Open item for the human:** connect the repo in the Netlify UI (the build
   sandbox has no Netlify credentials), then put the URL in README.md.
+
+### M8 — Independent QA pass  (2026-12-04)
+- **Delegated to:** qa-tester. It ran as a separate subagent on the lighter
+  model, was read-only, and was told to assume things were broken.
+- **Its findings:** 18/18 smoke checks passed. Every Mat goes through
+  `track()`/`release()` in `finally`, and OpenCV is only loaded in the worker.
+  Edge images were fine (blank → 0 coins, tiny, tall portrait; 0 Mats alive).
+  It reported 7 issues in `js/app.js`/`js/worker.js`:
+  1. Reset during Save's `await toBlob` → null `state.last` error.
+  2. Reset while busy could leave the "processing…" overlay on.
+  3. A photo load in progress could repopulate the UI after Reset.
+  4. Save with no result failed silently.
+  5. Save while a new photo was processing could mix the new photo with the old result.
+  6. "1 coins" grammar.
+  7. The worker computes requests that are already stale (nit).
+- **Orchestrator decision:** 1–6 fixed by the ui-designer/indexeddb-expert
+  roles: snapshot `state.last`, a `loadToken` that cancels overtaken loads,
+  Reset hides the overlay, Save is refused with a message when there is no
+  result or one is pending, and a `plural()` helper. 7 is *not* fixed: the page
+  already keeps at most one request in flight, so at most one stale run (about
+  100 ms) is wasted.
+- **Verified by:** smoke test 18/18 again after the fixes.
