@@ -5,7 +5,7 @@ coins in a photo and estimates their total value. Everything runs on the
 client: **OpenCV.js (WebAssembly) in a Web Worker**, history in **IndexedDB**,
 hosted on **Netlify**.
 
-**Live app:** _https://YOUR-SITE.netlify.app_ ← replace after connecting the repo in Netlify (see [Deploy](#deploy))
+**Live app:** https://cvcoins.netlify.app/
 
 ![screenshot](docs/screenshot.png)
 

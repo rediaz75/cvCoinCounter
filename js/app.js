@@ -170,16 +170,13 @@ async function loadBlob(blob, { params = null, autoSave = true, label = 'photo' 
   state.master = ctx.getImageData(0, 0, w, h);
   state.imageToken++;
   state.autoSave = autoSave;
-  setSliders(params || suggestParams(w, h));
+  setSliders(params || DEFAULT_PARAMS);
   setStatus(`Loaded ${label} (${w}×${h}). Detecting…`, true);
   requestProcess();
 }
 
-/** Starting radii based on image size; the user tunes from here. */
-function suggestParams(w, h) {
-  const m = Math.min(w, h);
-  return { minRadius: Math.max(5, Math.round(m * 0.02)), maxRadius: Math.round(m * 0.2), param2: 30 };
-}
+/** Default "Tune detection" values, applied to every newly loaded photo. */
+const DEFAULT_PARAMS = { minRadius: 16, maxRadius: 65, param2: 40 };
 
 function setSliders(p) {
   for (const k of Object.keys(el.sliders)) {

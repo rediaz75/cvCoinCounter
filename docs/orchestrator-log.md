@@ -118,3 +118,15 @@ worked from, and how the result was checked.
   already keeps at most one request in flight, so at most one stale run (about
   100 ms) is wasted.
 - **Verified by:** smoke test 18/18 again after the fixes.
+
+### M9 — Deployed; new default detection settings  (2026-12-04)
+- **Live URL:** https://cvcoins.netlify.app/ (the human connected Netlify; added to README).
+- **Request (human):** default sliders min radius 16 px, max radius 65 px, sensitivity (param2) 40.
+- **Delegated to:** ui-designer. Initial values are now in `index.html`, and
+  `DEFAULT_PARAMS` in `js/app.js` applies them to every newly loaded photo. This
+  replaces the old size-based `suggestParams()`, which would have overwritten
+  the requested values.
+- **QA note:** smoke test 16/18. sample-1 and sample-2 are still exact, but
+  sample-3's quarter (radius about 66–67 px) is larger than the new 65 px
+  maximum, so it finds 3/4 coins and $0.16 instead of $0.41. Raising Max
+  radius to about 75 fixes it in the UI. Flagged to the human for a decision.
